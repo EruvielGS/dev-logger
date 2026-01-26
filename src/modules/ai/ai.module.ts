@@ -8,6 +8,7 @@ import { OpenAIService } from './services/openai.service';
 import { AIProviderRegistry } from './services/ai-provider-registry.service';
 import { AIProviderFactory } from './services/ai-provider-factory.service';
 import { AIFallbackService } from './services/ai-fallback.service';
+import { ActivityClassifierService } from './services/activity-classifier.service';
 import { CommitAnalyzerService } from './services/commit-analyzer.service';
 import { ActivityGeneratorService } from './services/activity-generator.service';
 import { AICacheService } from './services/ai-cache.service';
@@ -26,6 +27,7 @@ import { CostTrackingService } from './services/cost-tracking.service';
     AIProviderFactory,
     AIFallbackService,
     // AI Services
+    ActivityClassifierService,
     CommitAnalyzerService,
     ActivityGeneratorService,
     AICacheService,
@@ -38,6 +40,7 @@ import { CostTrackingService } from './services/cost-tracking.service';
     AIProviderRegistry,
     AIProviderFactory,
     AIFallbackService,
+    ActivityClassifierService,
     CommitAnalyzerService,
     ActivityGeneratorService,
     AICacheService,
