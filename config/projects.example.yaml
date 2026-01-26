@@ -1,0 +1,60 @@
+# Example project configuration for DevLogger
+# This file demonstrates how to configure projects and developers
+
+projects:
+  - name: devlogger-backend
+    type: local
+    repository: /path/to/devlogger/backend
+    visibility: local
+    squad: DevTools
+    aiContext: "NestJS backend for automated timesheet generation system"
+    defaultType: Backend
+
+  - name: example-gitlab-project
+    type: gitlab
+    repository: https://gitlab.com/organization/project.git
+    accessToken: ${GITLAB_ACCESS_TOKEN}  # Use environment variable
+    visibility: private
+    squad: Engineering
+    aiContext: "Full-stack web application for enterprise management"
+    defaultType: Backend
+
+  - name: example-github-project
+    type: github
+    repository: https://github.com/organization/project.git
+    accessToken: ${GITHUB_ACCESS_TOKEN}
+    visibility: private
+    squad: Engineering
+    aiContext: "React application for data visualization"
+    defaultType: Frontend
+
+  - name: example-public-project
+    type: github
+    repository: https://github.com/opensource/project.git
+    visibility: public  # No token needed for public repos
+    squad: OpenSource
+    aiContext: "Open source utility library"
+    defaultType: Backend
+
+developers:
+  - name: John Doe
+    email: john.doe@company.com
+    gitIdentities:
+      - email: john.doe@company.com
+        name: John Doe
+      - email: jdoe@personal.com
+        name: jdoe
+      - email: john.d@contractor.com
+        name: John D.
+    squad: Engineering
+    calendarId: john.doe@company.com
+
+  - name: Jane Smith
+    email: jane.smith@company.com
+    gitIdentities:
+      - email: jane.smith@company.com
+        name: Jane Smith
+      - email: jane@personal.com
+        name: Jane
+    squad: Engineering
+    calendarId: jane.smith@company.com

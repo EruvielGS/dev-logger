@@ -1,0 +1,38 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { CommonModule } from './modules/common/common.module';
+import { HealthModule } from './modules/health/health.module';
+import { DatabaseModule } from './modules/database/database.module';
+import { configValidationSchema } from './config/config.validation';
+
+@Module({
+  imports: [
+    // Configuration module with validation
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+      validationSchema: configValidationSchema,
+      validationOptions: {
+        allowUnknown: true,
+        abortEarly: false,
+      },
+    }),
+
+    // Database module
+    DatabaseModule,
+
+    // Common utilities module
+    CommonModule,
+
+    // Health check module
+    HealthModule,
+
+    // Future modules will be added here
+    // ProjectsModule,
+    // DevelopersModule,
+    // GitIntegrationModule,
+    // TimesheetsModule,
+  ],
+})
+export class AppModule {}
