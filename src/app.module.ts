@@ -7,6 +7,7 @@ import { DatabaseModule } from './modules/database/database.module';
 import { ProjectsModule } from './modules/projects/projects.module';
 import { DevelopersModule } from './modules/developers/developers.module';
 import { ConfigurationModule } from './modules/configuration/configuration.module';
+import { GitModule } from './modules/git/git.module';
 import { configValidationSchema } from './config/config.validation';
 
 @Module({
@@ -40,8 +41,10 @@ import { configValidationSchema } from './config/config.validation';
     // Configuration module
     ConfigurationModule,
 
+    // Git module
+    GitModule,
+
     // Future modules will be added here
-    // GitIntegrationModule,
     // TimesheetsModule,
   ],
 })
