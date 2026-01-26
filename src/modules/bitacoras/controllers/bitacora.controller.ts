@@ -9,6 +9,8 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -17,8 +19,10 @@ import {
   ApiParam,
   ApiQuery,
 } from '@nestjs/swagger';
+import { Response } from 'express';
 import { BitacoraService } from '../services/bitacora.service';
 import { BitacoraGeneratorService } from '../services/bitacora-generator.service';
+import { BitacoraExportService } from '../services/bitacora-export.service';
 import {
   CreateActivityDto,
   UpdateActivityDto,
@@ -37,6 +41,7 @@ export class BitacoraController {
   constructor(
     private readonly bitacoraService: BitacoraService,
     private readonly generatorService: BitacoraGeneratorService,
+    private readonly exportService: BitacoraExportService,
   ) {}
 
   /**
@@ -191,5 +196,57 @@ export class BitacoraController {
   })
   async remove(@Param('id') id: string) {
     await this.bitacoraService.remove(id);
+  }
+
+  /**
+   * Export activities to Excel or CSV
+   */
+  @Get('export/:format')
+  @ApiOperation({
+    summary: 'Export bitacora data',
+    description: 'Export activities to Excel (.xlsx) or CSV format with statistics',
+  })
+  @ApiParam({
+    name: 'format',
+    enum: ['xlsx', 'csv'],
+    description: 'Export format (xlsx or csv)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'File exported successfully',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid format',
+  })
+  async export(
+    @Param('format') format: string,
+    @Query() filter: ActivityFilterDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const timestamp = new Date().toISOString().split('T')[0];
+
+    if (format === 'xlsx') {
+      const buffer = await this.exportService.exportToExcel(filter);
+      
+      res.set({
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="bitacora-${timestamp}.xlsx"`,
+        'Content-Length': buffer.length,
+      });
+
+      return new StreamableFile(buffer);
+    } else if (format === 'csv') {
+      const csv = await this.exportService.exportToCSV(filter);
+      
+      res.set({
+        'Content-Type': 'text/csv',
+        'Content-Disposition': `attachment; filename="bitacora-${timestamp}.csv"`,
+      });
+
+      return csv;
+    }
+
+    throw new Error('Invalid format. Use "xlsx" or "csv"');
   }
 }
