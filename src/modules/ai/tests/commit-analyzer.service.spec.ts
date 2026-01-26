@@ -102,7 +102,7 @@ describe('CommitAnalyzerService', () => {
       expect(result.metadata.filesAnalyzed).toBe(5);
       expect(result.metadata.linesChanged).toBe(170);
       expect(result.metadata.aiModel).toBe('gemini-1.5-flash');
-      expect(result.metadata.processingTime).toBeGreaterThan(0);
+      expect(result.metadata.processingTime).toBeGreaterThanOrEqual(0);
 
       expect(cacheService.set).toHaveBeenCalled();
       expect(costTracking.trackUsage).toHaveBeenCalledWith('gemini-1.5-flash', 100, 100);

@@ -27,6 +27,17 @@ export default registerAs('ai', () => ({
       },
     ],
   },
+  claude: {
+    apiKey: process.env.ANTHROPIC_API_KEY,
+    model: process.env.CLAUDE_MODEL || 'claude-3-5-sonnet-20241022',
+  },
+  openai: {
+    apiKey: process.env.OPENAI_API_KEY,
+    model: process.env.OPENAI_MODEL || 'gpt-4-turbo-preview',
+  },
+  providers: {
+    priority: (process.env.AI_PROVIDER_PRIORITY || 'gemini,claude,openai').split(',').map(p => p.trim()),
+  },
   cache: {
     enabled: process.env.AI_CACHE_ENABLED !== 'false',
     ttl: parseInt(process.env.AI_CACHE_TTL || '3600'), // 1 hour

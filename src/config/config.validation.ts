@@ -26,8 +26,9 @@ export const configValidationSchema = Joi.object({
 
   // AI Providers (optional - for future sprints)
   GEMINI_API_KEY: Joi.string().optional().allow(''),
-  CLAUDE_API_KEY: Joi.string().optional().allow(''),
+  ANTHROPIC_API_KEY: Joi.string().optional().allow(''),
   OPENAI_API_KEY: Joi.string().optional().allow(''),
+  AI_PROVIDER_PRIORITY: Joi.string().optional().default('gemini,claude,openai'),
 
   // Git Integration (optional - for future sprints)
   GITLAB_ACCESS_TOKEN: Joi.string().optional().allow(''),
