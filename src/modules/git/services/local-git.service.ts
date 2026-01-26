@@ -6,6 +6,9 @@ import * as fs from 'fs/promises';
 import { FileChange } from '../entities/commit.entity';
 import { FileTypeAnalyzer } from './file-type-analyzer.service';
 
+// Re-export FileChange for external use
+export { FileChange };
+
 /**
  * Options for getting commits
  */
