@@ -8,6 +8,7 @@ import { ProjectsModule } from './modules/projects/projects.module';
 import { DevelopersModule } from './modules/developers/developers.module';
 import { ConfigurationModule } from './modules/configuration/configuration.module';
 import { GitModule } from './modules/git/git.module';
+import { AIModule } from './modules/ai/ai.module';
 import { configValidationSchema } from './config/config.validation';
 
 @Module({
@@ -43,6 +44,9 @@ import { configValidationSchema } from './config/config.validation';
 
     // Git module
     GitModule,
+
+    // AI module
+    AIModule,
 
     // Future modules will be added here
     // TimesheetsModule,
