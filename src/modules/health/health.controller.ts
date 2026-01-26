@@ -42,10 +42,10 @@ export class HealthController {
       // Check if RSS memory usage is below 300MB
       () => this.memory.checkRSS('memory_rss', 300 * 1024 * 1024),
 
-      // Check if disk storage is above 10% free (50GB)
+      // Check if disk storage is above 10% free
       () =>
         this.disk.checkStorage('storage', {
-          path: '/',
+          path: process.platform === 'win32' ? 'C:\\' : '/',
           thresholdPercent: 0.9,
         }),
     ]);

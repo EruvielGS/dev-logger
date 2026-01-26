@@ -4,6 +4,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CommonModule } from './modules/common/common.module';
 import { HealthModule } from './modules/health/health.module';
 import { DatabaseModule } from './modules/database/database.module';
+import { ProjectsModule } from './modules/projects/projects.module';
+import { DevelopersModule } from './modules/developers/developers.module';
+import { ConfigurationModule } from './modules/configuration/configuration.module';
 import { configValidationSchema } from './config/config.validation';
 
 @Module({
@@ -28,9 +31,16 @@ import { configValidationSchema } from './config/config.validation';
     // Health check module
     HealthModule,
 
+    // Projects module
+    ProjectsModule,
+
+    // Developers module
+    DevelopersModule,
+
+    // Configuration module
+    ConfigurationModule,
+
     // Future modules will be added here
-    // ProjectsModule,
-    // DevelopersModule,
     // GitIntegrationModule,
     // TimesheetsModule,
   ],
