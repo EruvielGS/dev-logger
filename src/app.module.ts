@@ -9,6 +9,7 @@ import { DevelopersModule } from './modules/developers/developers.module';
 import { ConfigurationModule } from './modules/configuration/configuration.module';
 import { GitModule } from './modules/git/git.module';
 import { AIModule } from './modules/ai/ai.module';
+import { BitacorasModule } from './modules/bitacoras/bitacoras.module';
 import { configValidationSchema } from './config/config.validation';
 
 @Module({
@@ -47,6 +48,9 @@ import { configValidationSchema } from './config/config.validation';
 
     // AI module
     AIModule,
+
+    // Bitacoras module
+    BitacorasModule,
 
     // Future modules will be added here
     // TimesheetsModule,
