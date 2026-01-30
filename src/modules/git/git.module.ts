@@ -5,7 +5,15 @@ import { GitController } from './git.controller';
 import { Commit } from './entities/commit.entity';
 import { Project } from '../projects/entities/project.entity';
 import { Developer, GitIdentity } from '../developers/entities';
-import { LocalGitService, FileTypeAnalyzer, IdentityMatcherService } from './services';
+import { 
+  LocalGitService, 
+  FileTypeAnalyzer, 
+  IdentityMatcherService,
+  CommitStatisticsService,
+  ComplexityAnalyzer,
+  RepositoryScannerService,
+  // UnifiedGitService, // Temporarily disabled
+} from './services';
 import {
   GitLabService,
   GitHubService,
@@ -27,6 +35,10 @@ import { ProjectsModule } from '../projects/projects.module';
     LocalGitService,
     FileTypeAnalyzer,
     IdentityMatcherService,
+    CommitStatisticsService,
+    ComplexityAnalyzer,
+    RepositoryScannerService,
+    // UnifiedGitService, // Temporarily disabled
     GitLabService,
     GitHubService,
     BitbucketService,
@@ -37,6 +49,10 @@ import { ProjectsModule } from '../projects/projects.module';
     LocalGitService,
     FileTypeAnalyzer,
     IdentityMatcherService,
+    CommitStatisticsService,
+    ComplexityAnalyzer,
+    RepositoryScannerService,
+    // UnifiedGitService, // Temporarily disabled
     GitPlatformFactory,
   ],
 })

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { GeminiService } from '../services/gemini.service';
+import { AIFallbackService } from '../services/ai-fallback.service';
 import { CommitAnalyzerService } from '../services/commit-analyzer.service';
 import { AICacheService } from '../services/ai-cache.service';
 import { CostTrackingService } from '../services/cost-tracking.service';
@@ -9,7 +9,7 @@ import { ActivityType, ConfidenceLevel } from '../interfaces';
 
 describe('CommitAnalyzerService', () => {
   let service: CommitAnalyzerService;
-  let geminiService: GeminiService;
+  let aiFallback: AIFallbackService;
   let cacheService: AICacheService;
   let costTracking: CostTrackingService;
 
@@ -36,11 +36,11 @@ describe('CommitAnalyzerService', () => {
       providers: [
         CommitAnalyzerService,
         {
-          provide: GeminiService,
+          provide: AIFallbackService,
           useValue: {
             generateStructuredOutput: jest.fn(),
             countTokens: jest.fn().mockResolvedValue(100),
-            getModelName: jest.fn().mockReturnValue('gemini-1.5-flash'),
+            name: 'fallback',
           },
         },
         {
@@ -66,7 +66,7 @@ describe('CommitAnalyzerService', () => {
     }).compile();
 
     service = module.get<CommitAnalyzerService>(CommitAnalyzerService);
-    geminiService = module.get<GeminiService>(GeminiService);
+    aiFallback = module.get<AIFallbackService>(AIFallbackService);
     cacheService = module.get<AICacheService>(AICacheService);
     costTracking = module.get<CostTrackingService>(CostTrackingService);
   });
@@ -86,7 +86,7 @@ describe('CommitAnalyzerService', () => {
         tags: ['authentication', 'security', 'backend'],
       };
 
-      jest.spyOn(geminiService, 'generateStructuredOutput').mockResolvedValue(mockAIResponse);
+      jest.spyOn(aiFallback, 'generateStructuredOutput').mockResolvedValue(mockAIResponse);
 
       const result = await service.analyzeCommit(mockCommit);
 
@@ -101,11 +101,11 @@ describe('CommitAnalyzerService', () => {
       expect(result.metadata).toBeDefined();
       expect(result.metadata.filesAnalyzed).toBe(5);
       expect(result.metadata.linesChanged).toBe(170);
-      expect(result.metadata.aiModel).toBe('gemini-1.5-flash');
+      expect(result.metadata.aiModel).toBe('fallback');
       expect(result.metadata.processingTime).toBeGreaterThanOrEqual(0);
 
       expect(cacheService.set).toHaveBeenCalled();
-      expect(costTracking.trackUsage).toHaveBeenCalledWith('gemini-1.5-flash', 100, 100);
+      expect(costTracking.trackUsage).toHaveBeenCalledWith('fallback', 100, 100);
     });
 
     it('should use cached result when available', async () => {
@@ -119,7 +119,7 @@ describe('CommitAnalyzerService', () => {
         metadata: {
           filesAnalyzed: 5,
           linesChanged: 170,
-          aiModel: 'gemini-1.5-flash',
+          aiModel: 'fallback',
           processingTime: 100,
         },
       };
@@ -129,11 +129,11 @@ describe('CommitAnalyzerService', () => {
       const result = await service.analyzeCommit(mockCommit);
 
       expect(result).toEqual(cachedAnalysis);
-      expect(geminiService.generateStructuredOutput).not.toHaveBeenCalled();
+      expect(aiFallback.generateStructuredOutput).not.toHaveBeenCalled();
     });
 
     it('should return fallback analysis when AI fails', async () => {
-      jest.spyOn(geminiService, 'generateStructuredOutput').mockRejectedValue(new Error('AI error'));
+      jest.spyOn(aiFallback, 'generateStructuredOutput').mockRejectedValue(new Error('AI error'));
 
       const result = await service.analyzeCommit(mockCommit);
 
@@ -153,7 +153,7 @@ describe('CommitAnalyzerService', () => {
         tags: [],
       };
 
-      jest.spyOn(geminiService, 'generateStructuredOutput').mockResolvedValue(mockAIResponse);
+      jest.spyOn(aiFallback, 'generateStructuredOutput').mockResolvedValue(mockAIResponse);
 
       const result = await service.analyzeCommit(mockCommit);
 
@@ -174,7 +174,7 @@ describe('CommitAnalyzerService', () => {
         tags: [],
       };
 
-      jest.spyOn(geminiService, 'generateStructuredOutput').mockResolvedValue(mockAIResponse);
+      jest.spyOn(aiFallback, 'generateStructuredOutput').mockResolvedValue(mockAIResponse);
 
       const results = await service.batchAnalyze(commits);
 

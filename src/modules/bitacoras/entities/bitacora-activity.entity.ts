@@ -15,10 +15,12 @@ import { ActivityType, ConfidenceLevel } from '../../ai/interfaces';
  * BitacoraActivity entity - Represents a timesheet activity entry
  */
 @Entity('bitacora_activities')
-@Index(['developer', 'date'])
-@Index(['project'])
-@Index(['date'])
-@Index(['type'])
+@Index(['developer', 'date']) // Queries by developer and date range
+@Index(['project', 'date']) // Queries by project and date range
+@Index(['developer', 'project']) // Queries by developer and project
+@Index(['date']) // Date range queries
+@Index(['type']) // Filter by activity type
+@Index(['aiGenerated']) // Filter AI-generated vs manual
 export class BitacoraActivity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -53,13 +55,21 @@ export class BitacoraActivity {
   @Column({ default: false })
   aiGenerated: boolean;
 
-  @Column({ nullable: true })
+  // @Column({ nullable: true })
+  @Column({ type: 'varchar', length: 100, nullable: true })
   aiModel: string | null;
 
   @Column({ type: 'simple-array', nullable: true })
   tags: string[];
 
-  @Column({ type: 'json', nullable: true })
+  @Column({
+    type: 'text',
+    nullable: true,
+    transformer: {
+      to: (value: Record<string, any> | null) => (value ? JSON.stringify(value) : null),
+      from: (value: string | null) => (value ? JSON.parse(value) : null),
+    },
+  })
   metadata: Record<string, any> | null;
 
   @CreateDateColumn()

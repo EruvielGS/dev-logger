@@ -1,0 +1,357 @@
+import { LoggerService } from '../../common/services/logger.service';
+import { UnifiedGitService } from './unified-git.service';
+import { LocalGitService, GitCommitInfo } from './local-git.service';
+import { GitPlatformType, PlatformConfig } from '../interfaces';
+
+// Mock the factory
+class MockGitPlatformFactory {
+  getSupportedPlatforms = jest.fn();
+  create = jest.fn();
+  isSupported = jest.fn();
+}
+
+describe('UnifiedGitService', () => {
+  let service: UnifiedGitService;
+  let localGitService: any;
+  let platformFactory: MockGitPlatformFactory;
+
+  const mockLogger = {
+    setContext: jest.fn(),
+    log: jest.fn(),
+    debug: jest.fn(),
+    error: jest.fn(),
+  } as any;
+
+  const mockLocalGitService = {
+    getCommits: jest.fn(),
+    isGitRepository: jest.fn(),
+  } as any;
+
+  beforeEach(() => {
+    platformFactory = new MockGitPlatformFactory();
+    localGitService = mockLocalGitService;
+    
+    // Create service instance directly
+    service = new UnifiedGitService(
+      mockLogger,
+      platformFactory as any,
+      mockLocalGitService,
+    );
+
+    jest.clearAllMocks();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+
+  describe('getSupportedPlatforms', () => {
+    it('should return supported platforms from factory', () => {
+      const platforms = [
+        GitPlatformType.GITHUB,
+        GitPlatformType.GITLAB,
+        GitPlatformType.BITBUCKET,
+      ];
+      
+      platformFactory.getSupportedPlatforms.mockReturnValue(platforms);
+
+      const result = service.getSupportedPlatforms();
+
+      expect(result).toEqual(platforms);
+    });
+  });
+
+  describe('isPlatformSupported', () => {
+    it('should return true for supported platform', () => {
+      platformFactory.isSupported.mockReturnValue(true);
+      
+      const result = service.isPlatformSupported(GitPlatformType.GITHUB);
+      
+      expect(result).toBe(true);
+      expect(platformFactory.isSupported).toHaveBeenCalledWith(GitPlatformType.GITHUB);
+    });
+
+    it('should return false for unsupported platform', () => {
+      platformFactory.isSupported.mockReturnValue(false);
+      
+      const result = service.isPlatformSupported('unknown' as GitPlatformType);
+      
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('getLocalCommits', () => {
+    it('should get commits from local repository successfully', async () => {
+      const mockCommits: GitCommitInfo[] = [
+        {
+          hash: 'abc123',
+          author: 'John Doe',
+          email: 'john@example.com',
+          date: new Date('2026-01-26'),
+          message: 'Test commit',
+          filesChanged: 2,
+          linesAdded: 50,
+          linesDeleted: 10,
+          files: [],
+        },
+      ];
+
+      mockLocalGitService.getCommits.mockResolvedValue(mockCommits);
+
+      const result = await service.getLocalCommits('/path/to/repo');
+
+      expect(result.success).toBe(true);
+      expect(result.source).toBe('local');
+      expect(result.data).toEqual(mockCommits);
+      expect(result.error).toBeUndefined();
+      expect(result.timestamp).toBeInstanceOf(Date);
+    });
+
+    it('should handle errors gracefully', async () => {
+      mockLocalGitService.getCommits.mockRejectedValue(
+        new Error('Repository not found'),
+      );
+
+      const result = await service.getLocalCommits('/invalid/path');
+
+      expect(result.success).toBe(false);
+      expect(result.source).toBe('local');
+      expect(result.data).toEqual([]);
+      expect(result.error).toBe('Repository not found');
+    });
+
+    it('should pass options to local git service', async () => {
+      mockLocalGitService.getCommits.mockResolvedValue([]);
+
+      const options = {
+        from: new Date('2026-01-01'),
+        to: new Date('2026-01-31'),
+        author: 'john@example.com',
+      };
+
+      await service.getLocalCommits('/path/to/repo', options);
+
+      expect(mockLocalGitService.getCommits).toHaveBeenCalledWith(
+        '/path/to/repo',
+        options,
+      );
+    });
+  });
+
+  describe('getRemoteCommits', () => {
+    const mockConfig: PlatformConfig = {
+      type: GitPlatformType.GITHUB,
+      baseUrl: 'https://api.github.com',
+      accessToken: 'test-token',
+      
+    };
+
+    it('should get commits from remote platform successfully', async () => {
+      const mockPlatformCommits = [
+        {
+          sha: 'abc123',
+          author: { name: 'John Doe', email: 'john@example.com' },
+          committed_date: '2026-01-26T10:00:00Z',
+          message: 'Remote commit',
+          stats: { total: 2, additions: 50, deletions: 10 },
+          files: [],
+        },
+      ];
+
+      const mockPlatform = {
+        getCommits: jest.fn().mockResolvedValue(mockPlatformCommits),
+      };
+
+      platformFactory.create.mockReturnValue(mockPlatform as any);
+
+      const result = await service.getRemoteCommits(mockConfig, 'main');
+
+      expect(result.success).toBe(true);
+      expect(result.source).toBe(GitPlatformType.GITHUB);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].hash).toBe('abc123');
+    });
+
+    it('should handle remote errors', async () => {
+      const mockPlatform = {
+        getCommits: jest.fn().mockRejectedValue(new Error('API rate limit')),
+      };
+
+      platformFactory.create.mockReturnValue(mockPlatform as any);
+
+      const result = await service.getRemoteCommits(mockConfig);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('API rate limit');
+    });
+  });
+
+  describe('getCommitsWithFallback', () => {
+    const primaryConfig: PlatformConfig = {
+      type: GitPlatformType.GITHUB,
+      baseUrl: 'https://api.github.com',
+      accessToken: 'test-token',
+    };
+
+    const fallbackConfig: PlatformConfig = {
+      type: GitPlatformType.GITLAB,
+      baseUrl: 'https://gitlab.com',
+      accessToken: 'test-token',
+    };
+
+    it('should use primary source if successful', async () => {
+      const mockPlatform = {
+        getCommits: jest.fn().mockResolvedValue([]),
+      };
+
+      platformFactory.create.mockReturnValue(mockPlatform as any);
+
+      const result = await service.getCommitsWithFallback(
+        primaryConfig,
+        fallbackConfig,
+        'main',
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.source).toBe(GitPlatformType.GITHUB);
+    });
+
+    it('should fallback if primary fails', async () => {
+      const failingPlatform = {
+        getCommits: jest.fn().mockRejectedValue(new Error('Primary failed')),
+      };
+
+      const fallbackPlatform = {
+        getCommits: jest.fn().mockResolvedValue([]),
+      };
+
+      platformFactory.create
+        .mockReturnValueOnce(failingPlatform as any)
+        .mockReturnValueOnce(fallbackPlatform as any);
+
+      const result = await service.getCommitsWithFallback(
+        primaryConfig,
+        fallbackConfig,
+        'main',
+      );
+
+      expect(result.source).toBe(GitPlatformType.GITLAB);
+    });
+
+    it('should return primary error if no fallback', async () => {
+      const mockPlatform = {
+        getCommits: jest.fn().mockRejectedValue(new Error('Failed')),
+      };
+
+      platformFactory.create.mockReturnValue(mockPlatform as any);
+
+      const result = await service.getCommitsWithFallback(
+        primaryConfig,
+        null,
+        'main',
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('Failed');
+    });
+  });
+
+  describe('getCommitsFromMultipleSources', () => {
+    it('should fetch from multiple sources in parallel', async () => {
+      const configs: PlatformConfig[] = [
+        {
+          type: GitPlatformType.GITHUB,
+          baseUrl: 'https://api.github.com',
+          accessToken: 'test-token',
+          
+        },
+        {
+          type: GitPlatformType.GITLAB,
+          baseUrl: 'https://gitlab.com',
+          accessToken: 'test-token',
+          
+        },
+      ];
+
+      const mockPlatform = {
+        getCommits: jest.fn().mockResolvedValue([]),
+      };
+
+      platformFactory.create.mockReturnValue(mockPlatform as any);
+
+      const results = await service.getCommitsFromMultipleSources(configs);
+
+      expect(results).toHaveLength(2);
+      expect(results[0].source).toBe(GitPlatformType.GITHUB);
+      expect(results[1].source).toBe(GitPlatformType.GITLAB);
+    });
+
+    it('should handle partial failures', async () => {
+      const configs: PlatformConfig[] = [
+        {
+          type: GitPlatformType.GITHUB,
+          baseUrl: 'https://api.github.com',
+          accessToken: 'test-token',
+          
+        },
+        {
+          type: GitPlatformType.GITLAB,
+          baseUrl: 'https://gitlab.com',
+          accessToken: 'test-token',
+          
+        },
+      ];
+
+      const successPlatform = {
+        getCommits: jest.fn().mockResolvedValue([]),
+      };
+
+      const failPlatform = {
+        getCommits: jest.fn().mockRejectedValue(new Error('Failed')),
+      };
+
+      platformFactory.create
+        .mockReturnValueOnce(successPlatform as any)
+        .mockReturnValueOnce(failPlatform as any);
+
+      const results = await service.getCommitsFromMultipleSources(configs);
+
+      expect(results[0].success).toBe(true);
+      expect(results[1].success).toBe(false);
+      expect(results[1].error).toBe('Failed');
+    });
+  });
+
+  describe('testConnection', () => {
+    const mockConfig: PlatformConfig = {
+      type: GitPlatformType.GITHUB,
+      baseUrl: 'https://api.github.com',
+      accessToken: 'test-token',
+      
+    };
+
+    it('should return true for successful connection', async () => {
+      const mockPlatform = {
+        getRepositoryInfo: jest.fn().mockResolvedValue({}),
+      };
+
+      platformFactory.create.mockReturnValue(mockPlatform as any);
+
+      const result = await service.testConnection(mockConfig);
+
+      expect(result).toBe(true);
+    });
+
+    it('should return false for failed connection', async () => {
+      const mockPlatform = {
+        getRepositoryInfo: jest.fn().mockRejectedValue(new Error('Failed')),
+      };
+
+      platformFactory.create.mockReturnValue(mockPlatform as any);
+
+      const result = await service.testConnection(mockConfig);
+
+      expect(result).toBe(false);
+    });
+  });
+});

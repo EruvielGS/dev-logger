@@ -6,7 +6,8 @@ import { DevelopersService } from '../../developers/developers.service';
 import { ProjectsService } from '../../projects/projects.service';
 import { CommitAnalyzerService } from '../../ai/services/commit-analyzer.service';
 import { ActivityGeneratorService } from '../../ai/services/activity-generator.service';
-import { GeminiService } from '../../ai/services/gemini.service';
+import { AIFallbackService } from '../../ai/services/ai-fallback.service';
+import { ActivityClassifierService } from '../../ai/services/activity-classifier.service';
 import { AICacheService } from '../../ai/services/ai-cache.service';
 import { NotFoundException } from '@nestjs/common';
 import { ActivityType, ConfidenceLevel } from '../../ai/interfaces';
@@ -120,9 +121,15 @@ describe('BitacoraGeneratorService', () => {
           },
         },
         {
-          provide: GeminiService,
+          provide: AIFallbackService,
           useValue: {
             isAvailable: jest.fn().mockReturnValue(true),
+          },
+        },
+        {
+          provide: ActivityClassifierService,
+          useValue: {
+            classify: jest.fn(),
           },
         },
         {

@@ -1,7 +1,8 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { BitacoraService } from './bitacora.service';
 import { GitService } from '../../git/git.service';
-import { GeminiService } from '../../ai/services/gemini.service';
+import { AIFallbackService } from '../../ai/services/ai-fallback.service';
+import { ActivityClassifierService } from '../../ai/services/activity-classifier.service';
 import { CommitAnalyzerService } from '../../ai/services/commit-analyzer.service';
 import { ActivityGeneratorService } from '../../ai/services/activity-generator.service';
 import { AICacheService } from '../../ai/services/ai-cache.service';
@@ -22,7 +23,8 @@ export class BitacoraGeneratorService {
   constructor(
     private readonly bitacoraService: BitacoraService,
     private readonly gitService: GitService,
-    private readonly geminiService: GeminiService,
+    private readonly aiFallback: AIFallbackService,
+    private readonly activityClassifier: ActivityClassifierService,
     private readonly commitAnalyzer: CommitAnalyzerService,
     private readonly activityGenerator: ActivityGeneratorService,
     private readonly cacheService: AICacheService,
@@ -92,7 +94,7 @@ export class BitacoraGeneratorService {
     // 3. Generate activities using AI or fallback
     let activities: Activity[];
 
-    if (dto.useAI && this.geminiService.isAvailable()) {
+    if (dto.useAI && this.aiFallback.isAvailable()) {
       activities = await this.generateWithAI(gitCommits, project.name);
     } else {
       this.logger.log('Using fallback generation (AI disabled or unavailable)');

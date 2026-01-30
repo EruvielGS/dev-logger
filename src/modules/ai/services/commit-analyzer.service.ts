@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { GeminiService } from './gemini.service';
+import { AIFallbackService } from './ai-fallback.service';
 import { AICacheService } from './ai-cache.service';
 import { CostTrackingService } from './cost-tracking.service';
 import { GitCommitInfo } from '../../git/services/local-git.service';
@@ -15,7 +15,7 @@ export class CommitAnalyzerService {
   private readonly logger = new Logger(CommitAnalyzerService.name);
 
   constructor(
-    private readonly geminiService: GeminiService,
+    private readonly aiFallback: AIFallbackService,
     private readonly cacheService: AICacheService,
     private readonly costTracking: CostTrackingService,
     private readonly configService: ConfigService,
@@ -46,17 +46,17 @@ export class CommitAnalyzerService {
       const prompt = createCommitAnalysisPrompt(commit, projectContext);
       
       // Count tokens for cost tracking
-      const inputTokens = await this.geminiService.countTokens(prompt);
+      const inputTokens = await this.aiFallback.countTokens(prompt);
 
       // Get AI analysis
-      const result = await this.geminiService.generateStructuredOutput<any>(prompt);
+      const result = await this.aiFallback.generateStructuredOutput<any>(prompt);
       
       // Count output tokens
-      const outputTokens = await this.geminiService.countTokens(JSON.stringify(result));
+      const outputTokens = await this.aiFallback.countTokens(JSON.stringify(result));
       
       // Track usage
       this.costTracking.trackUsage(
-        this.geminiService.getModelName(),
+        this.aiFallback.name,
         inputTokens,
         outputTokens,
       );
@@ -72,7 +72,7 @@ export class CommitAnalyzerService {
         metadata: {
           filesAnalyzed: commit.filesChanged,
           linesChanged: commit.linesAdded + commit.linesDeleted,
-          aiModel: this.geminiService.getModelName(),
+          aiModel: this.aiFallback.name,
           processingTime: Date.now() - startTime,
         },
       };

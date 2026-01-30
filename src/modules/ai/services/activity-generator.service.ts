@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { GeminiService } from './gemini.service';
+import { AIFallbackService } from './ai-fallback.service';
+import { ActivityClassifierService } from './activity-classifier.service';
 import { CommitAnalysis, Activity, ActivityType, ConfidenceLevel } from '../interfaces';
 import { GitCommitInfo } from '../../git/services/local-git.service';
 
@@ -10,7 +11,10 @@ import { GitCommitInfo } from '../../git/services/local-git.service';
 export class ActivityGeneratorService {
   private readonly logger = new Logger(ActivityGeneratorService.name);
 
-  constructor(private readonly geminiService: GeminiService) {}
+  constructor(
+    private readonly aiFallback: AIFallbackService,
+    private readonly activityClassifier: ActivityClassifierService,
+  ) {}
 
   /**
    * Generate activities from analyzed commits
@@ -119,9 +123,24 @@ export class ActivityGeneratorService {
     // Get AI model from first analysis
     const aiModel = analyses[0]?.metadata?.aiModel || 'unknown';
 
+    // Use multi-factor classifier to refine activity type
+    const files = commits.flatMap(c => c.files.map(f => (f as any).path || ''));
+    const message = commits.map(c => c.message).join('\n');
+    
+    const classification = this.activityClassifier.classify({
+      aiSuggestion: type,
+      files,
+      message,
+    });
+
+    // Use classified type if confidence is high enough
+    const finalType = classification.confidence >= 0.6 ? classification.type : type;
+    
+    this.logger.debug(`Activity classification: ${type} → ${finalType} (confidence: ${classification.confidence.toFixed(2)})`);
+
     return {
       date,
-      type,
+      type: finalType,
       description,
       notes,
       hours: Math.round(hours * 2) / 2, // Round to nearest 0.5

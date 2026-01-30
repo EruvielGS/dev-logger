@@ -2,7 +2,12 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { MulterModule } from '@nestjs/platform-express';
 import { ConfigurationController } from './configuration.controller';
-import { YamlParserService, ConfigLoaderService } from './services';
+import { 
+  YamlParserService, 
+  ConfigLoaderService,
+  ConfigCacheService,
+  ConfigSchemaValidator,
+} from './services';
 import { Project } from '../projects/entities/project.entity';
 import { Developer, GitIdentity } from '../developers/entities';
 import { CommonModule } from '../common/common.module';
@@ -18,7 +23,17 @@ import { CommonModule } from '../common/common.module';
     CommonModule,
   ],
   controllers: [ConfigurationController],
-  providers: [YamlParserService, ConfigLoaderService],
-  exports: [YamlParserService, ConfigLoaderService],
+  providers: [
+    YamlParserService, 
+    ConfigLoaderService,
+    ConfigCacheService,
+    ConfigSchemaValidator,
+  ],
+  exports: [
+    YamlParserService, 
+    ConfigLoaderService,
+    ConfigCacheService,
+    ConfigSchemaValidator,
+  ],
 })
 export class ConfigurationModule {}
