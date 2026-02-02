@@ -8,10 +8,12 @@ import {
   RepositoryInfo,
   GitPlatformType,
   PlatformConfig,
+  CommitWithDiff,
 } from '../../interfaces';
 import { GitCommitInfo, FileChange } from '../local-git.service';
 import { FileTypeAnalyzer } from '../file-type-analyzer.service';
 import { LoggerService } from '../../../common/services/logger.service';
+import { CommitDiffService } from '../commit-diff.service';
 
 /**
  * GitLab platform service
@@ -24,6 +26,7 @@ export class GitLabService implements IGitPlatform {
   constructor(
     private readonly fileTypeAnalyzer: FileTypeAnalyzer,
     private readonly logger: LoggerService,
+    private readonly diffService: CommitDiffService,
   ) {
     this.logger.setContext(GitLabService.name);
   }
@@ -43,38 +46,69 @@ export class GitLabService implements IGitPlatform {
   /**
    * Get commits from GitLab project
    */
-  async getCommits(
-    projectId: string,
-    options?: CommitOptions,
-  ): Promise<GitCommitInfo[]> {
+  async getCommits(projectId: string, options?: CommitOptions): Promise<GitCommitInfo[]> {
     this.logger.log(`Fetching commits for project: ${projectId}`);
 
     try {
-      const commits = await this.client.Commits.all(projectId, {
-        since: options?.since?.toISOString(),
-        until: options?.until?.toISOString(),
-        refName: options?.branch,
-        maxPages: options?.maxCount ? Math.ceil(options.maxCount / 100) : undefined,
-      });
+      // If no branch specified, get commits from all branches
+      let branches: string[] = [];
 
-      this.logger.log(`Found ${commits.length} commits`);
+      if (options?.branch) {
+        branches = [options.branch];
+      } else {
+        // Get all branches
+        this.logger.log(`No branch specified, fetching from all branches`);
+        const allBranches = await this.client.Branches.all(projectId);
+        branches = allBranches.map((b: any) => b.name);
+        this.logger.log(
+          `Found ${branches.length} branches: ${branches.slice(0, 5).join(', ')}${branches.length > 5 ? '...' : ''}`,
+        );
+      }
+
+      // Collect commits from all branches (deduplicate by hash)
+      const commitMap = new Map<string, any>();
+
+      for (const branch of branches) {
+        try {
+          const branchCommits = await this.client.Commits.all(projectId, {
+            since: options?.since?.toISOString(),
+            until: options?.until?.toISOString(),
+            refName: branch,
+            maxPages: options?.maxCount ? Math.ceil(options.maxCount / 100) : undefined,
+          });
+
+          // Add to map (deduplicates by hash)
+          for (const commit of branchCommits) {
+            if (!commitMap.has(commit.id)) {
+              commitMap.set(commit.id, commit);
+            }
+          }
+        } catch (error) {
+          this.logger.warn(`Failed to fetch commits from branch ${branch}: ${error.message}`);
+          // Continue with other branches
+        }
+      }
+
+      const commits = Array.from(commitMap.values());
+      this.logger.log(`Found ${commits.length} unique commits across all branches`);
 
       // Convert GitLab commits to internal format
       const gitCommits: GitCommitInfo[] = [];
-      
+
       for (const commit of commits) {
         const commitDetail = await this.client.Commits.show(projectId, commit.id);
-        
-        const files: FileChange[] = commitDetail.stats?.additions && commitDetail.stats?.deletions
-          ? [
-              {
-                file: 'aggregated', // GitLab doesn't provide file-level stats in all versions
-                type: 'OTHER',
-                insertions: commitDetail.stats.additions,
-                deletions: commitDetail.stats.deletions,
-              },
-            ]
-          : [];
+
+        const files: FileChange[] =
+          commitDetail.stats?.additions && commitDetail.stats?.deletions
+            ? [
+                {
+                  file: 'aggregated', // GitLab doesn't provide file-level stats in all versions
+                  type: 'OTHER',
+                  insertions: commitDetail.stats.additions,
+                  deletions: commitDetail.stats.deletions,
+                },
+              ]
+            : [];
 
         gitCommits.push({
           hash: commit.id,
@@ -96,17 +130,61 @@ export class GitLabService implements IGitPlatform {
       return gitCommits;
     } catch (error) {
       this.logger.error(`Error fetching commits: ${error.message}`, error.stack);
+
+      // Provide more helpful error messages
+      if (error.message?.includes('insufficient_scope')) {
+        throw new Error(
+          `GitLab token has insufficient permissions. Required scopes: 'api' or 'read_api'. ` +
+            `Please create a new token at https://gitlab.com/-/profile/personal_access_tokens with the required scopes.`,
+        );
+      }
+
+      if (error.message?.includes('401')) {
+        throw new Error(
+          `GitLab authentication failed. Please verify your access token is valid and not expired.`,
+        );
+      }
+
+      if (error.message?.includes('404')) {
+        throw new Error(
+          `GitLab project '${projectId}' not found. Please verify the repository URL and that the token has access to this project.`,
+        );
+      }
+
       throw new Error(`Failed to fetch commits from GitLab: ${error.message}`);
     }
   }
 
+  /**NEW: Get commits with full diffs for detailed analysis
+   */
+  async getCommitsWithDiffs(projectId: string, options?: CommitOptions): Promise<CommitWithDiff[]> {
+    this.logger.log(`Fetching commits with diffs for project: ${projectId}`);
+
+    // First get basic commits
+    const basicCommits = await this.getCommits(projectId, options);
+
+    // Then enrich with diffs
+    const commitsWithDiffs: CommitWithDiff[] = [];
+
+    for (const commit of basicCommits) {
+      const commitWithDiff = await this.diffService.getGitLabCommitWithDiff(
+        this.client,
+        projectId,
+        commit.hash,
+        commit,
+      );
+      commitsWithDiffs.push(commitWithDiff);
+    }
+
+    this.logger.log(`Enriched ${commitsWithDiffs.length} commits with diffs`);
+    return commitsWithDiffs;
+  }
+
   /**
+   *
    * Get Merge Requests from GitLab project
    */
-  async getPullRequests(
-    projectId: string,
-    options?: PROptions,
-  ): Promise<MergeRequest[]> {
+  async getPullRequests(projectId: string, options?: PROptions): Promise<MergeRequest[]> {
     this.logger.log(`Fetching merge requests for project: ${projectId}`);
 
     try {

@@ -6,7 +6,10 @@ import { Project } from '../projects/entities/project.entity';
 import { Developer } from '../developers/entities/developer.entity';
 import { LoggerService } from '../common/services/logger.service';
 import { LocalGitService, IdentityMatcherService, GitCommitInfo } from './services';
+import { GitPlatformFactory } from './services/platforms/git-platform.factory';
 import { ProjectsService } from '../projects/projects.service';
+import { PlatformConfig, CommitWithDiff } from './interfaces';
+import { GitPlatform } from '../common/enums';
 import * as path from 'path';
 
 /**
@@ -30,6 +33,7 @@ export class GitService {
     private readonly projectsService: ProjectsService,
     private readonly localGitService: LocalGitService,
     private readonly identityMatcherService: IdentityMatcherService,
+    private readonly platformFactory: GitPlatformFactory,
     private readonly logger: LoggerService,
   ) {
     this.logger.setContext(GitService.name);
@@ -49,15 +53,22 @@ export class GitService {
     // Get project
     const project = await this.projectsService.findOne(projectId);
 
-    // Determine repository path
-    const repoPath = this.getRepositoryPath(project);
+    // Get commits from remote platform or local repository
+    let gitCommits: GitCommitInfo[];
 
-    // Get commits from Git
-    const gitCommits = await this.localGitService.getCommits(repoPath, {
-      from: startDate,
-      to: endDate,
-      author: authorEmail,
-    });
+    if (project.type && project.type !== 'local') {
+      // Use remote platform API
+      this.logger.log(`Fetching commits from ${project.type} API`);
+      gitCommits = await this.getCommitsFromRemote(project, startDate, endDate, authorEmail);
+    } else {
+      // Use local repository
+      const repoPath = this.getRepositoryPath(project);
+      gitCommits = await this.localGitService.getCommits(repoPath, {
+        from: startDate,
+        to: endDate,
+        author: authorEmail,
+      });
+    }
 
     let commitsNew = 0;
     let commitsDuplicate = 0;
@@ -207,6 +218,131 @@ export class GitService {
     const commit = await this.findOne(hash);
     await this.commitRepository.remove(commit);
     this.logger.log(`Commit removed: ${hash}`);
+  }
+
+  /**
+   * Get commits from remote Git platform (GitLab, GitHub, Bitbucket)
+   */
+  private async getCommitsFromRemote(
+    project: Project,
+    startDate?: Date,
+    endDate?: Date,
+    authorEmail?: string,
+  ): Promise<GitCommitInfo[]> {
+    // Extract project ID from repository URL
+    const projectId = this.extractProjectIdFromUrl(project.repository, project.type);
+
+    // Map GitPlatform enum to GitPlatformType
+    const platformTypeMap = {
+      [GitPlatform.GITLAB]: 'gitlab',
+      [GitPlatform.GITHUB]: 'github',
+      [GitPlatform.BITBUCKET]: 'bitbucket',
+      [GitPlatform.LOCAL]: 'local',
+    };
+
+    // Create platform configuration
+    const config: PlatformConfig = {
+      type: platformTypeMap[project.type] as any,
+      accessToken: project.accessToken,
+      baseUrl: this.getBaseUrl(project.repository),
+    };
+
+    // Create platform instance
+    const platform = this.platformFactory.create(config);
+
+    // Get commits from platform
+    const commits = await platform.getCommits(projectId, {
+      since: startDate,
+      until: endDate,
+      author: authorEmail,
+    });
+
+    this.logger.log(`Fetched ${commits.length} commits from ${project.type}`);
+    return commits;
+  }
+
+  /**
+   * NEW: Get commits with detailed diffs from remote platform
+   * This method retrieves commits with full line-by-line changes for AI analysis
+   */
+  async getCommitsWithDiffs(
+    projectId: string,
+    startDate?: Date,
+    endDate?: Date,
+    authorEmail?: string,
+  ): Promise<CommitWithDiff[]> {
+    this.logger.log(`Fetching commits with diffs for project: ${projectId}`);
+
+    // Get project
+    const project = await this.projectsService.findOne(projectId);
+
+    if (!project.type || project.type === 'local') {
+      throw new Error(
+        'getCommitsWithDiffs only supports remote platforms (GitLab, GitHub, Bitbucket)',
+      );
+    }
+
+    // Extract project ID from repository URL
+    const projectIdStr = this.extractProjectIdFromUrl(project.repository, project.type);
+
+    // Map GitPlatform enum to GitPlatformType
+    const platformTypeMap = {
+      [GitPlatform.GITLAB]: 'gitlab',
+      [GitPlatform.GITHUB]: 'github',
+      [GitPlatform.BITBUCKET]: 'bitbucket',
+      [GitPlatform.LOCAL]: 'local',
+    };
+
+    // Create platform configuration
+    const config: PlatformConfig = {
+      type: platformTypeMap[project.type] as any,
+      accessToken: project.accessToken,
+      baseUrl: this.getBaseUrl(project.repository),
+    };
+
+    // Create platform instance
+    const platform = this.platformFactory.create(config);
+
+    // Get commits with diffs
+    const commitsWithDiffs = await (platform as any).getCommitsWithDiffs(projectIdStr, {
+      since: startDate,
+      until: endDate,
+      author: authorEmail,
+    });
+
+    this.logger.log(`Fetched ${commitsWithDiffs.length} commits with diffs from ${project.type}`);
+    return commitsWithDiffs;
+  }
+
+  /**
+   * Extract project ID from repository URL
+   */
+  private extractProjectIdFromUrl(url: string, type: string): string {
+    // For GitLab: https://gitlab.com/namespace/project.git -> namespace/project
+    // For GitHub: https://github.com/owner/repo.git -> owner/repo
+    const urlWithoutGit = url.replace(/\.git$/, '');
+    const parts = urlWithoutGit.split('/');
+
+    if (type === 'gitlab' || type === 'github' || type === 'bitbucket') {
+      // Get last two parts (namespace/project)
+      const namespace = parts[parts.length - 2];
+      const project = parts[parts.length - 1];
+      return `${namespace}/${project}`;
+    }
+
+    return urlWithoutGit;
+  }
+
+  /**
+   * Extract base URL from repository URL
+   */
+  private getBaseUrl(url: string): string {
+    try {
+      const urlObj = new URL(url);
+      return `${urlObj.protocol}//${urlObj.host}`;
+    } catch {
+      return 'https://gitlab.com';
+    }
   }
 
   /**

@@ -8,10 +8,12 @@ import {
   RepositoryInfo,
   GitPlatformType,
   PlatformConfig,
+  CommitWithDiff,
 } from '../../interfaces';
 import { GitCommitInfo, FileChange } from '../local-git.service';
 import { FileTypeAnalyzer } from '../file-type-analyzer.service';
 import { LoggerService } from '../../../common/services/logger.service';
+import { CommitDiffService } from '../commit-diff.service';
 
 /**
  * GitHub platform service
@@ -24,6 +26,7 @@ export class GitHubService implements IGitPlatform {
   constructor(
     private readonly fileTypeAnalyzer: FileTypeAnalyzer,
     private readonly logger: LoggerService,
+    private readonly diffService: CommitDiffService,
   ) {
     this.logger.setContext(GitHubService.name);
   }
@@ -44,10 +47,7 @@ export class GitHubService implements IGitPlatform {
    * Get commits from GitHub repository
    * identifier format: "owner/repo"
    */
-  async getCommits(
-    identifier: string,
-    options?: CommitOptions,
-  ): Promise<GitCommitInfo[]> {
+  async getCommits(identifier: string, options?: CommitOptions): Promise<GitCommitInfo[]> {
     const [owner, repo] = this.parseIdentifier(identifier);
     this.logger.log(`Fetching commits for ${owner}/${repo}`);
 
@@ -108,12 +108,40 @@ export class GitHubService implements IGitPlatform {
   }
 
   /**
+   * NEW: Get commits with full diffs for detailed analysis
+   */
+  async getCommitsWithDiffs(
+    identifier: string,
+    options?: CommitOptions,
+  ): Promise<CommitWithDiff[]> {
+    const [owner, repo] = this.parseIdentifier(identifier);
+    this.logger.log(`Fetching commits with diffs for ${owner}/${repo}`);
+
+    // First get basic commits
+    const basicCommits = await this.getCommits(identifier, options);
+
+    // Then enrich with diffs
+    const commitsWithDiffs: CommitWithDiff[] = [];
+
+    for (const commit of basicCommits) {
+      const commitWithDiff = await this.diffService.getGitHubCommitWithDiff(
+        this.client,
+        owner,
+        repo,
+        commit.hash,
+        commit,
+      );
+      commitsWithDiffs.push(commitWithDiff);
+    }
+
+    this.logger.log(`Enriched ${commitsWithDiffs.length} commits with diffs`);
+    return commitsWithDiffs;
+  }
+
+  /**
    * Get Pull Requests from GitHub repository
    */
-  async getPullRequests(
-    identifier: string,
-    options?: PROptions,
-  ): Promise<MergeRequest[]> {
+  async getPullRequests(identifier: string, options?: PROptions): Promise<MergeRequest[]> {
     const [owner, repo] = this.parseIdentifier(identifier);
     this.logger.log(`Fetching pull requests for ${owner}/${repo}`);
 

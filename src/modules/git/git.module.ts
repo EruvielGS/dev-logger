@@ -5,13 +5,14 @@ import { GitController } from './git.controller';
 import { Commit } from './entities/commit.entity';
 import { Project } from '../projects/entities/project.entity';
 import { Developer, GitIdentity } from '../developers/entities';
-import { 
-  LocalGitService, 
-  FileTypeAnalyzer, 
+import {
+  LocalGitService,
+  FileTypeAnalyzer,
   IdentityMatcherService,
   CommitStatisticsService,
   ComplexityAnalyzer,
   RepositoryScannerService,
+  CommitDiffService,
   // UnifiedGitService, // Temporarily disabled
 } from './services';
 import {
@@ -38,6 +39,7 @@ import { ProjectsModule } from '../projects/projects.module';
     CommitStatisticsService,
     ComplexityAnalyzer,
     RepositoryScannerService,
+    CommitDiffService,
     // UnifiedGitService, // Temporarily disabled
     GitLabService,
     GitHubService,
@@ -52,6 +54,7 @@ import { ProjectsModule } from '../projects/projects.module';
     CommitStatisticsService,
     ComplexityAnalyzer,
     RepositoryScannerService,
+    CommitDiffService,
     // UnifiedGitService, // Temporarily disabled
     GitPlatformFactory,
   ],
