@@ -11,6 +11,7 @@ import {
   HttpStatus,
   Res,
   StreamableFile,
+  ConflictException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -30,6 +31,8 @@ import {
   ActivityFilterDto,
   ActivityResponseDto,
   BitacoraStatsDto,
+  GenerationConflictResponseDto,
+  RegenerationResponseDto,
 } from '../dto';
 
 /**
@@ -50,12 +53,17 @@ export class BitacoraController {
   @Post('generate')
   @ApiOperation({
     summary: 'Generate bitacora from Git commits using AI',
-    description: 'Analyzes Git commits and generates timesheet activities with AI-powered descriptions and time estimations',
+    description: 'Analyzes Git commits and generates timesheet activities with AI-powered descriptions and time estimations. Returns 409 if activities already exist for this period.',
   })
   @ApiResponse({
     status: 201,
     description: 'Activities generated successfully',
     type: [ActivityResponseDto],
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'Activities already exist for this period. Use the regenerate endpoint to overwrite.',
+    type: GenerationConflictResponseDto,
   })
   @ApiResponse({
     status: 404,
@@ -66,7 +74,54 @@ export class BitacoraController {
     description: 'Invalid request parameters',
   })
   async generate(@Body() dto: GenerateBitacoraDto) {
-    return this.generatorService.generate(dto);
+    try {
+      return await this.generatorService.generate(dto);
+    } catch (error) {
+      if (error.message === 'BITACORA_ALREADY_EXISTS') {
+        // Transform the error into a proper conflict response
+        throw new ConflictException({
+          message: 'Activities already exist for this period',
+          existingActivitiesCount: error.existingActivitiesCount,
+          developer: error.developer,
+          project: error.project,
+          period: error.period,
+          suggestion: 'Use the /bitacoras/regenerate endpoint to overwrite existing activities',
+        });
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Regenerate bitacora activities (deletes existing and creates new ones)
+   */
+  @Post('regenerate')
+  @ApiOperation({
+    summary: 'Regenerate bitacora from Git commits (overwrites existing)',
+    description: 'Deletes existing activities for the specified period and generates new ones. Use this endpoint when you want to update/refresh activities.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Activities regenerated successfully',
+    type: RegenerationResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Project, developer, or commits not found',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid request parameters',
+  })
+  async regenerate(@Body() dto: GenerateBitacoraDto) {
+    const result = await this.generatorService.regenerate(dto);
+    
+    return {
+      message: 'Activities regenerated successfully',
+      deletedCount: result.deletedCount,
+      createdCount: result.activities.length,
+      activities: result.activities,
+    };
   }
 
   /**

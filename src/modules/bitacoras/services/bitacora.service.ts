@@ -214,6 +214,63 @@ export class BitacoraService {
   }
 
   /**
+   * Check if activities exist for a specific developer, project, and date range
+   */
+  async existsForPeriod(
+    developerId: string,
+    projectId: string,
+    startDate: Date,
+    endDate: Date,
+  ): Promise<{ exists: boolean; count: number; activities: BitacoraActivity[] }> {
+    this.logger.log(
+      `Checking if activities exist for developer ${developerId}, project ${projectId}, ` +
+      `period ${startDate.toISOString()} to ${endDate.toISOString()}`,
+    );
+
+    const activities = await this.bitacoraRepository.find({
+      where: {
+        developer: { id: developerId },
+        project: { id: projectId },
+        date: Between(startDate, endDate),
+      },
+      relations: ['developer', 'project'],
+      order: { date: 'ASC' },
+    });
+
+    return {
+      exists: activities.length > 0,
+      count: activities.length,
+      activities,
+    };
+  }
+
+  /**
+   * Delete activities for a specific developer, project, and date range
+   */
+  async deleteByPeriod(
+    developerId: string,
+    projectId: string,
+    startDate: Date,
+    endDate: Date,
+  ): Promise<number> {
+    this.logger.log(
+      `Deleting activities for developer ${developerId}, project ${projectId}, ` +
+      `period ${startDate.toISOString()} to ${endDate.toISOString()}`,
+    );
+
+    const result = await this.bitacoraRepository.delete({
+      developer: { id: developerId },
+      project: { id: projectId },
+      date: Between(startDate, endDate),
+    });
+
+    const deletedCount = result.affected || 0;
+    this.logger.log(`Deleted ${deletedCount} activities`);
+
+    return deletedCount;
+  }
+
+  /**
    * Get statistics for activities
    */
   async getStats(filter: ActivityFilterDto = {}): Promise<BitacoraStatsDto> {
