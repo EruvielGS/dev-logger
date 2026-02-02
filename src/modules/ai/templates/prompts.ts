@@ -1,75 +1,46 @@
 import { GitCommitInfo } from '../../git/services/local-git.service';
 import { Activity } from '../interfaces/ai.interface';
+import { CommitWithDiff } from '../../git/interfaces/commit-with-diff.interface';
+import { CommitDiffService } from '../../git/services/commit-diff.service';
 
 /**
  * Prompt template for analyzing a single commit
  */
-export function createCommitAnalysisPrompt(commit: GitCommitInfo, projectContext?: string): string {
-  const filesSummary = commit.files.map((f: any) => `- ${f.file} (${f.type}): +${f.insertions} -${f.deletions}`).join('\n');
-  
-  return `You are an expert software developer analyzing Git commits to generate timesheet entries.
-
-${projectContext ? `Project Context: ${projectContext}\n` : ''}
-Analyze this Git commit and provide a detailed analysis:
-
-**Commit Information:**
-- Message: ${commit.message}
-- Author: ${commit.author} <${commit.email}>
-- Date: ${commit.date.toISOString()}
-- Files Changed: ${commit.filesChanged}
-- Lines Added: ${commit.linesAdded}
-- Lines Deleted: ${commit.linesDeleted}
-
-**Files Modified:**
-${filesSummary}
-
-**Instructions:**
-1. Create a clear, professional activity description (what was accomplished)
-2. Classify the type of work (Backend, Frontend, DevOps, Testing, Documentation, etc.)
-3. Write detailed notes explaining the changes and their purpose
-4. Estimate hours based on complexity (consider file count, lines changed, type of work)
-5. Assign confidence level (high if clear from commit, medium if some interpretation, low if ambiguous)
-6. Add relevant tags for categorization
-
-**Output Format (JSON only, no markdown):**
-{
-  "activityDescription": "Brief professional description of what was done",
-  "activityType": "Backend|Frontend|DevOps|Testing|Documentation|Refactoring|Bugfix|Feature|Research",
-  "notes": "Detailed explanation of changes, context, and purpose",
-  "estimatedHours": 2.5,
-  "confidence": "high|medium|low",
-  "tags": ["api", "database", "performance"]
-}
-
-Generate the JSON response now:`;
+export function createCommitAnalysisPrompt(
+  commit: GitCommitInfo,
+  projectContext?: string,
+  lang: string = 'es',
+): string {
+  const filesSummary = commit.files
+    .map((f: any) => `- ${f.file} (${f.type}): +${f.insertions} -${f.deletions}`)
+    .join('\n');
+  if (lang === 'en') {
+    return `You are an expert software developer analyzing Git commits to generate timesheet entries.\n\n${projectContext ? `Project Context: ${projectContext}\n` : ''}Analyze this Git commit and provide a detailed analysis:\n\n**Commit Information:**\n- Message: ${commit.message}\n- Author: ${commit.author} <${commit.email}>\n- Date: ${commit.date.toISOString()}\n- Files Changed: ${commit.filesChanged}\n- Lines Added: ${commit.linesAdded}\n- Lines Deleted: ${commit.linesDeleted}\n\n**Files Modified:**\n${filesSummary}\n\n**Instructions:**\n1. Create a clear, professional activity description (what was accomplished)\n2. Classify the type of work (Backend, Frontend, DevOps, Testing, Documentation, etc.)\n3. Write detailed notes explaining the changes and their purpose\n4. Estimate hours based on complexity (consider file count, lines changed, type of work)\n5. Assign confidence level (high if clear from commit, medium if some interpretation, low if ambiguous)\n6. Add relevant tags for categorization\n\n**Output Format (JSON only, no markdown):**\n{\n  "activityDescription": "Brief professional description of what was done",\n  "activityType": "Backend|Frontend|DevOps|Testing|Documentation|Refactoring|Bugfix|Feature|Research",\n  "notes": "Detailed explanation of changes, context, and purpose",\n  "estimatedHours": 2.5,\n  "confidence": "high|medium|low",\n  "tags": ["api", "database", "performance"]\n}\n\nGenerate the JSON response now:`;
+  } else {
+    return `Eres un desarrollador experto analizando commits de Git para generar registros de bitácora.\n\n${projectContext ? `Contexto del proyecto: ${projectContext}\n` : ''}Analiza este commit de Git y proporciona un análisis detallado:\n\n**Información del commit:**\n- Mensaje: ${commit.message}\n- Autor: ${commit.author} <${commit.email}>\n- Fecha: ${commit.date.toISOString()}\n- Archivos modificados: ${commit.filesChanged}\n- Líneas agregadas: ${commit.linesAdded}\n- Líneas eliminadas: ${commit.linesDeleted}\n\n**Archivos modificados:**\n${filesSummary}\n\n**Instrucciones:**\n1. Redacta una descripción profesional y clara de la actividad (qué se realizó)\n2. Clasifica el tipo de trabajo (Backend, Frontend, DevOps, Testing, Documentación, etc.)\n3. Escribe notas detalladas explicando los cambios y su propósito\n4. Estima las horas según la complejidad (considera cantidad de archivos, líneas modificadas, tipo de trabajo)\n5. Asigna nivel de confianza (alto si es claro, medio si requiere interpretación, bajo si es ambiguo)\n6. Agrega etiquetas relevantes para categorizar\n\n**Formato de salida (solo JSON, sin markdown):**\n{\n  "activityDescription": "Descripción profesional breve de lo realizado",\n  "activityType": "Backend|Frontend|DevOps|Testing|Documentación|Refactoring|Bugfix|Feature|Research",\n  "notes": "Explicación detallada de los cambios, contexto y propósito",\n  "estimatedHours": 2.5,\n  "confidence": "high|medium|low",\n  "tags": ["api", "base de datos", "rendimiento"]\n}\n\nGenera la respuesta en JSON ahora:`;
+  }
 }
 
 /**
  * Prompt template for analyzing multiple commits
  */
-export function createBatchCommitAnalysisPrompt(commits: GitCommitInfo[], projectContext?: string): string {
-  const commitsSummary = commits.map((c, i) => {
-    const fileTypes = [...new Set(c.files.map((f: any) => f.type))].join(', ');
-    return `${i + 1}. ${c.message.split('\n')[0]} (${c.filesChanged} files: ${fileTypes}, +${c.linesAdded} -${c.linesDeleted})`;
-  }).join('\n');
+export function createBatchCommitAnalysisPrompt(
+  commits: GitCommitInfo[],
+  projectContext?: string,
+  lang: string = 'es',
+): string {
+  const commitsSummary = commits
+    .map((c, i) => {
+      const fileTypes = [...new Set(c.files.map((f: any) => f.type))].join(', ');
+      return `${i + 1}. ${c.message.split('\n')[0]} (${c.filesChanged} files: ${fileTypes}, +${c.linesAdded} -${c.linesDeleted})`;
+    })
+    .join('\n');
 
-  return `You are analyzing multiple related Git commits to generate timesheet activities.
-
-${projectContext ? `Project Context: ${projectContext}\n` : ''}
-**Commits (${commits.length} total):**
-${commitsSummary}
-
-Analyze these commits and generate one cohesive activity that represents the work done.
-
-**Output Format (JSON only):**
-{
-  "activityDescription": "Unified description of all work",
-  "activityType": "Backend|Frontend|DevOps|Testing|Documentation|Refactoring|Bugfix|Feature|Research",
-  "notes": "Comprehensive explanation of all changes",
-  "estimatedHours": 4.0,
-  "confidence": "high|medium|low",
-  "tags": ["relevant", "tags"]
-}`;
+  if (lang === 'en') {
+    return `You are analyzing multiple related Git commits to generate timesheet activities.\n\n${projectContext ? `Project Context: ${projectContext}\n` : ''}**Commits (${commits.length} total):**\n${commitsSummary}\n\nAnalyze these commits and generate one cohesive activity that represents the work done.\n\n**Output Format (JSON only):**\n{\n  "activityDescription": "Unified description of all work",\n  "activityType": "Backend|Frontend|DevOps|Testing|Documentation|Refactoring|Bugfix|Feature|Research",\n  "notes": "Comprehensive explanation of all changes",\n  "estimatedHours": 4.0,\n  "confidence": "high|medium|low",\n  "tags": ["relevant", "tags"]\n}`;
+  } else {
+    return `Estás analizando múltiples commits relacionados de Git para generar actividades de bitácora.\n\n${projectContext ? `Contexto del proyecto: ${projectContext}\n` : ''}**Commits (${commits.length} en total):**\n${commitsSummary}\n\nAnaliza estos commits y genera una actividad unificada que represente el trabajo realizado.\n\n**Formato de salida (solo JSON):**\n{\n  "activityDescription": "Descripción unificada de todo el trabajo",\n  "activityType": "Backend|Frontend|DevOps|Testing|Documentación|Refactoring|Bugfix|Feature|Research",\n  "notes": "Explicación completa de todos los cambios",\n  "estimatedHours": 4.0,\n  "confidence": "high|medium|low",\n  "tags": ["relevante", "etiquetas"]\n}`;
+  }
 }
 
 /**
@@ -118,4 +89,142 @@ Provide a better version that is:
   "activityDescription": "Improved description",
   "notes": "Enhanced notes with better context"
 }`;
+}
+
+/**
+ * NEW: Advanced prompt template for batch analyzing commits with detailed diffs
+ * This prompt extracts MULTIPLE TASKS per commit by analyzing line-by-line changes
+ */
+export function createBatchCommitAnalysisWithTasksPrompt(
+  commits: CommitWithDiff[],
+  projectContext?: string,
+  lang: string = 'es',
+): string {
+  // Create detailed summary for each commit with diffs
+  const commitsSummary = commits
+    .map((commit, i) => {
+      const diffSummary = commit.diffs
+        .map((diff) => {
+          // Extract key changes (limited to avoid huge prompts)
+          const significantLines = diff.diff
+            .split('\n')
+            .filter(
+              (line) =>
+                (line.startsWith('+') || line.startsWith('-')) &&
+                line.length > 1 &&
+                !line.includes('import ') &&
+                line.trim() !== '+' &&
+                line.trim() !== '-',
+            )
+            .slice(0, 15) // Max 15 lines per file
+            .join('\n');
+
+          return `    - ${diff.path} (${diff.changeType}, ${diff.type})\n      +${diff.additions} -${diff.deletions}\n      Key changes:\n${significantLines || '      (formatting/imports)'}`;
+        })
+        .join('\n');
+
+      return `
+### Commit ${i + 1}: ${commit.hash.substring(0, 7)}
+- Message: ${commit.message}
+- Author: ${commit.author}
+- Date: ${commit.date.toISOString()}
+- Files: ${commit.filesChanged}, Lines: +${commit.linesAdded} -${commit.linesDeleted}
+
+Files changed:
+${diffSummary}
+`;
+    })
+    .join('\n---\n');
+
+  if (lang === 'en') {
+    return `You are an expert software engineer analyzing Git commits with detailed code diffs to generate comprehensive timesheet entries.
+
+${projectContext ? `**Project Context:** ${projectContext}\n\n` : ''}**Your Task:**
+Analyze the following ${commits.length} commits and extract MULTIPLE INDIVIDUAL TASKS from each commit. Each task represents a distinct piece of work that can be identified from the code changes.
+
+**Important Guidelines:**
+1. **Extract Multiple Tasks per Commit:** Don't just summarize the commit message. Look at the actual code changes and identify separate tasks (e.g., "Added new field to schema", "Updated validation logic", "Created new service method")
+2. **Be Specific:** Use file names and actual code context in task descriptions
+3. **Estimate Hours Realistically:** Consider complexity, file count, and type of work (simple config changes = 0.5h, complex feature = 3-4h)
+4. **Categorize Each Task:** implementation, refactor, fix, test, documentation, configuration
+5. **Include Technical Details:** What specifically was changed and why (based on diffs)
+
+**Commits to Analyze:**
+${commitsSummary}
+
+**Required Output Format (JSON only, no markdown):**
+[
+  {
+    "commitHash": "abc1234",
+    "overallDescription": "Brief summary of what this commit accomplished overall",
+    "tasks": [
+      {
+        "description": "Specific task description (e.g., 'Added userId field to Order schema')",
+        "files": ["src/schemas/order.schema.ts"],
+        "category": "implementation",
+        "estimatedHours": 0.5,
+        "technicalDetails": "Added new field with validation and updated TypeScript interface",
+        "codeContext": "Optional: relevant code snippet"
+      },
+      {
+        "description": "Another task from same commit (e.g., 'Updated order service to handle userId')",
+        "files": ["src/services/order.service.ts"],
+        "category": "implementation",
+        "estimatedHours": 1.0,
+        "technicalDetails": "Modified createOrder method to accept and validate userId parameter"
+      }
+    ],
+    "activityType": "Backend",
+    "confidence": "high",
+    "tags": ["database", "schema", "validation"]
+  }
+]
+
+**IMPORTANT:** Return ONLY valid JSON array. No explanations, no markdown, just the JSON structure.`;
+  } else {
+    return `Eres un ingeniero de software experto analizando commits de Git con diffs detallados de código para generar registros completos de bitácora.
+
+${projectContext ? `**Contexto del Proyecto:** ${projectContext}\n\n` : ''}**Tu Tarea:**
+Analiza los siguientes ${commits.length} commits y extrae MÚLTIPLES TAREAS INDIVIDUALES de cada commit. Cada tarea representa un trabajo distinto que puede identificarse en los cambios de código.
+
+**Lineamientos Importantes:**
+1. **Extrae Múltiples Tareas por Commit:** No solo resumas el mensaje del commit. Observa los cambios reales de código e identifica tareas separadas (ej: "Agregó nuevo campo al schema", "Actualizó lógica de validación", "Creó nuevo método de servicio")
+2. **Sé Específico:** Usa nombres de archivos y contexto real del código en las descripciones de tareas
+3. **Estima Horas Realistamente:** Considera complejidad, cantidad de archivos y tipo de trabajo (cambios simples de config = 0.5h, feature complejo = 3-4h)
+4. **Categoriza Cada Tarea:** implementation, refactor, fix, test, documentation, configuration
+5. **Incluye Detalles Técnicos:** Qué se cambió específicamente y por qué (basado en los diffs)
+
+**Commits a Analizar:**
+${commitsSummary}
+
+**Formato de Salida Requerido (solo JSON, sin markdown):**
+[
+  {
+    "commitHash": "abc1234",
+    "overallDescription": "Resumen breve de lo que logró este commit en general",
+    "tasks": [
+      {
+        "description": "Descripción específica de tarea (ej: 'Agregó campo userId al schema Order')",
+        "files": ["src/schemas/order.schema.ts"],
+        "category": "implementation",
+        "estimatedHours": 0.5,
+        "technicalDetails": "Agregó nuevo campo con validación y actualizó interfaz TypeScript",
+        "codeContext": "Opcional: fragmento de código relevante"
+      },
+      {
+        "description": "Otra tarea del mismo commit (ej: 'Actualizó servicio de órdenes para manejar userId')",
+        "files": ["src/services/order.service.ts"],
+        "category": "implementation",
+        "estimatedHours": 1.0,
+        "technicalDetails": "Modificó método createOrder para aceptar y validar parámetro userId"
+      }
+    ],
+    "activityType": "Backend",
+    "confidence": "high",
+    "tags": ["base de datos", "schema", "validación"]
+  }
+]
+
+**IMPORTANTE:** Devuelve SOLO un array JSON válido. Sin explicaciones, sin markdown, solo la estructura JSON.`;
+  }
 }

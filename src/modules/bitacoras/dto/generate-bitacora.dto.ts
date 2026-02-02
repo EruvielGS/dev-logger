@@ -40,6 +40,15 @@ export class GenerateBitacoraDto {
   useAI?: boolean = true;
 
   @ApiPropertyOptional({
+    description: 'Language for activity generation (es|en)',
+    default: 'es',
+    example: 'en',
+  })
+  @IsOptional()
+  @IsString()
+  lang?: string;
+
+  @ApiPropertyOptional({
     description: 'Git branch to analyze',
     example: 'main',
   })

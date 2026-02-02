@@ -13,11 +13,10 @@ import { CommitAnalyzerService } from './services/commit-analyzer.service';
 import { ActivityGeneratorService } from './services/activity-generator.service';
 import { AICacheService } from './services/ai-cache.service';
 import { CostTrackingService } from './services/cost-tracking.service';
+import { BatchCommitAnalyzerService } from './services/batch-commit-analyzer.service';
 
 @Module({
-  imports: [
-    ConfigModule.forFeature(aiConfig),
-  ],
+  imports: [ConfigModule.forFeature(aiConfig)],
   providers: [
     // AI Providers
     GeminiService,
@@ -29,6 +28,7 @@ import { CostTrackingService } from './services/cost-tracking.service';
     // AI Services
     ActivityClassifierService,
     CommitAnalyzerService,
+    BatchCommitAnalyzerService,
     ActivityGeneratorService,
     AICacheService,
     CostTrackingService,
@@ -42,15 +42,14 @@ import { CostTrackingService } from './services/cost-tracking.service';
     AIFallbackService,
     ActivityClassifierService,
     CommitAnalyzerService,
+    BatchCommitAnalyzerService,
     ActivityGeneratorService,
     AICacheService,
     CostTrackingService,
   ],
 })
 export class AIModule implements OnModuleInit {
-  constructor(
-    private readonly moduleRef: ModuleRef,
-  ) {}
+  constructor(private readonly moduleRef: ModuleRef) {}
 
   async onModuleInit() {
     // Initialize fallback service (which initializes all providers)
