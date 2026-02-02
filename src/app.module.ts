@@ -10,6 +10,7 @@ import { ConfigurationModule } from './modules/configuration/configuration.modul
 import { GitModule } from './modules/git/git.module';
 import { AIModule } from './modules/ai/ai.module';
 import { BitacorasModule } from './modules/bitacoras/bitacoras.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { configValidationSchema } from './config/config.validation';
 
 @Module({
@@ -51,6 +52,9 @@ import { configValidationSchema } from './config/config.validation';
 
     // Bitacoras module
     BitacorasModule,
+
+    // Dashboard module
+    DashboardModule,
 
     // Future modules will be added here
     // TimesheetsModule,

@@ -69,6 +69,10 @@ async function bootstrap() {
     `Swagger documentation available at: http://localhost:${port}/api/docs`,
     'Bootstrap',
   );
+  loggerService.log(
+    `Swagger documentation JSON available at: http://localhost:${port}/api/docs-json`,
+    'Bootstrap',
+  );
 }
 
 bootstrap();
