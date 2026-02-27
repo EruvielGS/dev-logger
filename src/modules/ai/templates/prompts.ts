@@ -140,14 +140,17 @@ ${diffSummary}
     return `You are an expert software engineer analyzing Git commits with detailed code diffs to generate comprehensive timesheet entries.
 
 ${projectContext ? `**Project Context:** ${projectContext}\n\n` : ''}**Your Task:**
-Analyze the following ${commits.length} commits and extract MULTIPLE INDIVIDUAL TASKS from each commit. Each task represents a distinct piece of work that can be identified from the code changes.
+Analyze the following ${commits.length} commits and extract MULTIPLE, DETAILED, and DESCRIPTIVE TASKS from each commit. Each task must represent a distinct piece of work identified from the code changes.
 
-**Important Guidelines:**
-1. **Extract Multiple Tasks per Commit:** Don't just summarize the commit message. Look at the actual code changes and identify separate tasks (e.g., "Added new field to schema", "Updated validation logic", "Created new service method")
-2. **Be Specific:** Use file names and actual code context in task descriptions
-3. **Estimate Hours Realistically:** Consider complexity, file count, and type of work (simple config changes = 0.5h, complex feature = 3-4h)
-4. **Categorize Each Task:** implementation, refactor, fix, test, documentation, configuration
-5. **Include Technical Details:** What specifically was changed and why (based on diffs)
+**STRICT Guidelines:**
+1. **Extract multiple tasks per commit whenever possible.**
+2. **NEVER use the commit message or title as the task description.**
+3. **Descriptions must be original, detailed, and based on the actual code changes and file context.**
+4. **Be specific:** Use file names, function names, and technical context in each task description.
+5. **Estimate hours realistically:** Consider complexity, file count, and type of work (simple config changes = 0.5h, complex feature = 3-4h).
+6. **Categorize each task:** implementation, refactor, fix, test, documentation, configuration.
+7. **Include technical details:** What specifically was changed and why (based on diffs).
+8. **Descriptions must be in professional, clear language, suitable for management review.**
 
 **Commits to Analyze:**
 ${commitsSummary}
@@ -156,10 +159,10 @@ ${commitsSummary}
 [
   {
     "commitHash": "abc1234",
-    "overallDescription": "Brief summary of what this commit accomplished overall",
+    "overallDescription": "Brief summary of what this commit accomplished overall (do NOT copy the commit message)",
     "tasks": [
       {
-        "description": "Specific task description (e.g., 'Added userId field to Order schema')",
+        "description": "Detailed, original task description based on code changes (never the commit message)",
         "files": ["src/schemas/order.schema.ts"],
         "category": "implementation",
         "estimatedHours": 0.5,
@@ -167,7 +170,7 @@ ${commitsSummary}
         "codeContext": "Optional: relevant code snippet"
       },
       {
-        "description": "Another task from same commit (e.g., 'Updated order service to handle userId')",
+        "description": "Another detailed task from same commit (never the commit message)",
         "files": ["src/services/order.service.ts"],
         "category": "implementation",
         "estimatedHours": 1.0,
@@ -185,14 +188,17 @@ ${commitsSummary}
     return `Eres un ingeniero de software experto analizando commits de Git con diffs detallados de código para generar registros completos de bitácora.
 
 ${projectContext ? `**Contexto del Proyecto:** ${projectContext}\n\n` : ''}**Tu Tarea:**
-Analiza los siguientes ${commits.length} commits y extrae MÚLTIPLES TAREAS INDIVIDUALES de cada commit. Cada tarea representa un trabajo distinto que puede identificarse en los cambios de código.
+Analiza los siguientes ${commits.length} commits y extrae MÚLTIPLES TAREAS INDIVIDUALES, DETALLADAS Y DESCRIPTIVAS de cada commit. Cada tarea debe representar un trabajo distinto identificado en los cambios de código.
 
-**Lineamientos Importantes:**
-1. **Extrae Múltiples Tareas por Commit:** No solo resumas el mensaje del commit. Observa los cambios reales de código e identifica tareas separadas (ej: "Agregó nuevo campo al schema", "Actualizó lógica de validación", "Creó nuevo método de servicio")
-2. **Sé Específico:** Usa nombres de archivos y contexto real del código en las descripciones de tareas
-3. **Estima Horas Realistamente:** Considera complejidad, cantidad de archivos y tipo de trabajo (cambios simples de config = 0.5h, feature complejo = 3-4h)
-4. **Categoriza Cada Tarea:** implementation, refactor, fix, test, documentation, configuration
-5. **Incluye Detalles Técnicos:** Qué se cambió específicamente y por qué (basado en los diffs)
+**Lineamientos ESTRICTOS:**
+1. **Extrae múltiples tareas por commit siempre que sea posible.**
+2. **NUNCA uses el mensaje o título del commit como descripción de la tarea.**
+3. **Las descripciones deben ser originales, detalladas y basadas en los cambios reales de código y el contexto de los archivos.**
+4. **Sé específico:** Usa nombres de archivos, funciones y contexto técnico en cada descripción de tarea.
+5. **Estima horas de forma realista:** Considera complejidad, cantidad de archivos y tipo de trabajo (cambios simples de config = 0.5h, feature complejo = 3-4h).
+6. **Categoriza cada tarea:** implementation, refactor, fix, test, documentation, configuration.
+7. **Incluye detalles técnicos:** Qué se cambió específicamente y por qué (basado en los diffs).
+8. **Las descripciones deben ser profesionales, claras y aptas para revisión de gestión.**
 
 **Commits a Analizar:**
 ${commitsSummary}
@@ -201,10 +207,10 @@ ${commitsSummary}
 [
   {
     "commitHash": "abc1234",
-    "overallDescription": "Resumen breve de lo que logró este commit en general",
+    "overallDescription": "Resumen breve de lo que logró este commit en general (NO copies el mensaje del commit)",
     "tasks": [
       {
-        "description": "Descripción específica de tarea (ej: 'Agregó campo userId al schema Order')",
+        "description": "Descripción original y detallada de la tarea basada en los cambios de código (nunca el mensaje del commit)",
         "files": ["src/schemas/order.schema.ts"],
         "category": "implementation",
         "estimatedHours": 0.5,
@@ -212,7 +218,7 @@ ${commitsSummary}
         "codeContext": "Opcional: fragmento de código relevante"
       },
       {
-        "description": "Otra tarea del mismo commit (ej: 'Actualizó servicio de órdenes para manejar userId')",
+        "description": "Otra tarea detallada del mismo commit (nunca el mensaje del commit)",
         "files": ["src/services/order.service.ts"],
         "category": "implementation",
         "estimatedHours": 1.0,
